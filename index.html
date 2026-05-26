@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sovereign DAG - Smart Contract Deployer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/elliptic/6.5.4/elliptic.min.js"></script>
+    <style>
+        body {
+            font-family: monospace;
+            background-color: #0d1117;
+            color: #00ff00;
+            padding: 30px;
+        }
+
+        h2 {
+            color: #ffffff;
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 260px;
+            background: #010409;
+            color: #00ff00;
+            font-family: monospace;
+            font-size: 14px;
+            border: 1px solid #30363d;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #238636;
+            color: #ffffff;
+            padding: 12px 24px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: monospace;
+            font-size: 16px;
+            border-radius: 6px;
+        }
+
+        button:hover {
+            background: #2ea043;
+        }
+
+        #terminal {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #30363d;
+            background: #010409;
+            white-space: pre-wrap;
+            height: 150px;
+            overflow-y: auto;
+        }
+
+        .log-time {
+            color: #8b949e;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>⚙️ Sovereign VM: Contract Deployer</h2>
+    <p>Write native Python algorithms. The browser will cryptographically sign and deploy them to the Layer-2 DAG.</p>
+
+    <textarea id="contractCode">
+# Autonomous Liquidity Trigger
+sender_node = "SOV_Deployer_Node"
+
+# Safely initialize the Exchange Pool if it doesn't exist yet
+if "Exchange_Liquidity" not in state:
+    state["Exchange_Liquidity"] = 0.0
+
+# Ensure the sender actually has the physics to execute the trade
+if state.get(sender_node, 0.0) >= 50.0:
+    state[sender_node] -= 50.0
+    state["Exchange_Liquidity"] += 50.0
+    execution_result = "SUCCESS: Algorithm routed 50 SOV to Liquidity Pool."
+else:
+    execution_result = "HOLDING: Insufficient Physics."
+</textarea>
+
+    <br>
+    <button onclick="deployContract()">[⚡] SIGN & DEPLOY TO NETWORK</button>
+
+    <div id="terminal">
+        <span class="log-time">[System]</span> Awaiting deployment sequence...<br>
+    </div>
+
+    <script>
+        // 1. Core Cryptography Setup
+        const ec = new elliptic.ec('secp256k1');
+        const keyPair = ec.genKeyPair();
+        const privateKey = keyPair.getPrivate('hex');
+        const publicKey = keyPair.getPublic('hex');
+        const senderAddress = "SOV_Deployer_Node"; // The funded V4 Genesis account
+
+        function logToTerminal(message) {
+            const terminal = document.getElementById('terminal');
+            const time = new Date().toLocaleTimeString();
+            terminal.innerHTML += `<span class="log-time">[${time}]</span> ${message}<br>`;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function deployContract() {
+            logToTerminal("Initiating cryptographic signature...");
+            const contractCode = document.getElementById('contractCode').value;
+
+            // 2. Math matching: Replicate Python's json.dumps() perfectly
+            const escapedCode = JSON.stringify(contractCode);
+            const txString = `{"contract_code": ${escapedCode}, "sender": "${senderAddress}"}`;
+
+            // 3. Hash and Stamp (SHA-256 + SECP256k1)
+            const msgHash = CryptoJS.SHA256(txString).toString();
+            const signature = keyPair.sign(msgHash).toDER('hex');
+
+            logToTerminal("Signature generated. Firing payload to Datacenter...");
+
+            // 4. The Strike Payload
+            const payload = {
+                sender: senderAddress,
+                contract_code: contractCode,
+                public_key: publicKey,
+                signature: signature
+            };
+
+            // 5. Connect to the Sovereign DAG Layer-2 Endpoint
+            fetch('http://103.194.228.76:5000/contract/deploy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === "SUCCESS") {
+                        logToTerminal(`<span style="color: #00ff00;">[✅] ${data.message} | TxID: ${data.txid}</span>`);
+                    } else {
+                        logToTerminal(`<span style="color: #ff4444;">[🚨] BLOCKED: ${data.reason}</span>`);
+                    }
+                })
+                .catch(err => logToTerminal(`<span style="color: #ff4444;">[❌] Connection Fatal: ${err}</span>`));
+        }
+    </script>
+</body>
+
+</html>
